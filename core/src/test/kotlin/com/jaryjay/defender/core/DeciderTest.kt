@@ -17,12 +17,15 @@ class DeciderTest {
                 browsers = setOf(chrome, firefox),
                 trustedSites = setOf("desiringgod.org", "both.com", "youtube.com"),
                 blockedSites = setOf("both.com"),
+                blockedApps = setOf("com.example.game"),
             ),
         )?.id
 
     @Test
     fun `blocks apps but not messengers`() {
         assertEquals("instagram", blocked("com.instagram.android"))
+        assertEquals("app", blocked("com.example.game"))
+        assertNull(blocked("com.example.game", essential = setOf("com.example.game")))
         assertNull(blocked(messenger))
     }
 

@@ -41,15 +41,18 @@ class InstalledApps(private val context: Context) {
             .toSet()
     }
 
-    fun redirectChoices(): List<InstalledApp> {
+    /** Excludes essential apps and apps Defender always blocks. */
+    fun blockable(): List<InstalledApp> {
         val decider = Decider()
         val conditions = Conditions(browsers = browsers())
+        val essential = essential()
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packageManager.queryIntentActivities(launcher, 0)
-            .map { InstalledApp(it.activityInfo.packageName, it.loadLabel(packageManager).toString()) }
+            .map { it.activityInfo.applicationInfo }
             .distinctBy { it.packageName }
-            .filter { it.packageName != context.packageName }
+            .filter { it.packageName !in essential }
             .filter { decider.findBlocked(Screen(it.packageName), conditions) == null }
+            .map { InstalledApp(it.packageName, it.loadLabel(packageManager).toString()) }
             .sortedBy { it.name.lowercase() }
     }
 }

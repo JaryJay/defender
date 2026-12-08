@@ -2,16 +2,9 @@ package com.jaryjay.defender.ui
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,21 +13,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.jaryjay.defender.core.Hardcoded
-import com.jaryjay.defender.core.Site
-import com.jaryjay.defender.core.SiteKind
-import com.jaryjay.defender.core.SiteList
+import com.jaryjay.defender.core.RuleKind
 import com.jaryjay.defender.core.Target
+import com.jaryjay.defender.core.UserRule
+import com.jaryjay.defender.core.UserRules
 import com.jaryjay.defender.data.InstalledApp
 import com.jaryjay.defender.data.InstalledApps
 import com.jaryjay.defender.data.Redirect
 import com.jaryjay.defender.data.RedirectStore
 import com.jaryjay.defender.data.Redirects
-import com.jaryjay.defender.data.SiteStore
+import com.jaryjay.defender.data.RuleStore
 import com.jaryjay.defender.detect.isServiceOn
 import com.jaryjay.defender.detect.privateDnsHost
 import com.jaryjay.defender.youtube.openLinkSettings
@@ -44,20 +35,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed interface Editing {
-    data object Default : Editing
-    data class ForTarget(val target: Target) : Editing
-    data class NewSite(val kind: SiteKind) : Editing
-    data class ExistingSite(val site: Site) : Editing
+    data object DefaultRedirect : Editing
+    data class TargetRedirect(val target: Target) : Editing
+    data class NewRule(val kind: RuleKind) : Editing
+    data class ConfirmApp(val app: InstalledApp) : Editing
+    data class ExistingRule(val rule: UserRule) : Editing
 }
 
 @Composable
-fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
+fun HomeScreen(redirectStore: RedirectStore, ruleStore: RuleStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val redirects by store.redirects.collectAsState(Redirects())
-    val siteList by siteStore.sites.collectAsState(SiteList(emptyList()))
+    val redirects by redirectStore.redirects.collectAsState(Redirects())
+    val userRules by ruleStore.rules.collectAsState(UserRules(emptyList()))
     val apps by produceState(emptyList<InstalledApp>()) {
-        value = withContext(Dispatchers.IO) { InstalledApps(context).redirectChoices() }
+        value = withContext(Dispatchers.IO) { InstalledApps(context).blockable() }
     }
     var editing by remember { mutableStateOf<Editing?>(null) }
     var isServiceOn by remember { mutableStateOf(false) }
@@ -71,10 +63,11 @@ fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
         onPauseOrDispose {}
     }
 
+    fun appName(packageName: String) = apps.find { it.packageName == packageName }?.name ?: packageName
+    fun nameOf(rule: UserRule) = if (rule.kind == RuleKind.BLOCKED_APP) appName(rule.value) else rule.value
     fun describe(redirect: Redirect) = when (redirect) {
         Redirect.JustGoBack -> "Just go back"
-        is Redirect.OpenApp ->
-            "Open " + (apps.find { it.packageName == redirect.packageName }?.name ?: redirect.packageName)
+        is Redirect.OpenApp -> "Open ${appName(redirect.packageName)}"
     }
 
     Scaffold { padding ->
@@ -94,21 +87,27 @@ fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
                 val status = if (opensYouTubeLinks) "Open in Defender" else "Tap, then add all the web addresses."
                 Row("YouTube links", status) { context.openLinkSettings() }
             }
-            SiteKind.entries.forEach { kind ->
-                siteSection(
+            RuleKind.entries.reversed().forEach { kind ->
+                ruleSection(
                     kind = kind,
-                    siteList = siteList,
-                    onAdd = { editing = Editing.NewSite(kind) },
-                    onSelect = { editing = Editing.ExistingSite(it) },
+                    userRules = userRules,
+                    nameOf = ::nameOf,
+                    onAdd = { editing = Editing.NewRule(kind) },
+                    onSelect = { editing = Editing.ExistingRule(it) },
                 )
             }
             item { Header("After a block") }
-            item { Row("Default", describe(redirects.default)) { editing = Editing.Default } }
+            item {
+                Row("Default", describe(redirects.default)) {
+                    editing = Editing.DefaultRedirect
+                }
+            }
             items(Hardcoded.allTargets, key = { it.id }) { target ->
                 val redirect = redirects.byTarget[target.id]
-                Row(target.name, redirect?.let(::describe) ?: "Use default") {
-                    editing = Editing.ForTarget(target)
-                }
+                Row(
+                    title = target.name,
+                    detail = redirect?.let(::describe) ?: "Use default",
+                ) { editing = Editing.TargetRedirect(target) }
             }
         }
     }
@@ -119,68 +118,48 @@ fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
     }
 
     val close = { editing = null }
+    val blockedApps = userRules.visible(RuleKind.BLOCKED_APP, System.currentTimeMillis()).map { it.value }
+    val allowedApps = apps.filter { it.packageName !in blockedApps }
     when (val current = editing) {
         null -> Unit
-        Editing.Default -> RedirectDialog(apps, canUseDefault = false, onDismiss = close) { redirect ->
-            save { store.setDefault(redirect ?: Redirect.JustGoBack) }
+        Editing.DefaultRedirect -> RedirectPicker(allowedApps, canUseDefault = false, onDismiss = close) {
+            save { redirectStore.setDefault(it ?: Redirect.JustGoBack) }
         }
-        is Editing.ForTarget -> RedirectDialog(apps, canUseDefault = true, onDismiss = close) { redirect ->
-            save { store.setForTarget(current.target.id, redirect) }
+        is Editing.TargetRedirect -> RedirectPicker(allowedApps, canUseDefault = true, onDismiss = close) {
+            save { redirectStore.setForTarget(current.target.id, it) }
         }
-        is Editing.NewSite -> AddSiteDialog(current.kind, onDismiss = close) { domain ->
-            save { siteStore.add(domain, current.kind) }
+        is Editing.NewRule -> if (current.kind == RuleKind.BLOCKED_APP) {
+            AppPicker("Block an app", allowedApps, onDismiss = close) { editing = Editing.ConfirmApp(it) }
+        } else {
+            AddSiteDialog(current.kind, onDismiss = close) { save { ruleStore.add(it, current.kind) } }
         }
-        is Editing.ExistingSite -> EditSiteDialog(
-            site = current.site,
+        is Editing.ConfirmApp -> ConfirmAppDialog(current.app.name, onDismiss = close) {
+            save { ruleStore.add(current.app.packageName, RuleKind.BLOCKED_APP) }
+        }
+        is Editing.ExistingRule -> EditRuleDialog(
+            rule = current.rule,
+            name = nameOf(current.rule),
             onDismiss = close,
-            onRemove = { save { siteStore.remove(current.site) } },
-            onKeepBlocked = { save { siteStore.add(current.site.domain, current.site.kind) } },
+            onRemove = { save { ruleStore.remove(current.rule) } },
+            onKeepBlocked = { save { ruleStore.add(current.rule.value, current.rule.kind) } },
         )
     }
 }
 
 @Composable
-fun Header(text: String) {
-    Text(
-        text,
-        Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.titleLarge,
-    )
-}
-
-@Composable
-fun Row(title: String, detail: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-@Composable
-private fun RedirectDialog(
+private fun RedirectPicker(
     apps: List<InstalledApp>,
     canUseDefault: Boolean,
     onDismiss: () -> Unit,
     onChoose: (Redirect?) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text("Cancel") } },
-        title = { Text("After a block") },
-        text = {
-            LazyColumn {
-                if (canUseDefault) item { Choice("Use default") { onChoose(null) } }
-                item { Choice("Just go back") { onChoose(Redirect.JustGoBack) } }
-                items(apps, key = { it.packageName }) { app ->
-                    Choice(app.name) { onChoose(Redirect.OpenApp(app.packageName)) }
-                }
-            }
+    AppPicker(
+        title = "After a block",
+        apps = apps,
+        onDismiss = onDismiss,
+        extraChoices = {
+            if (canUseDefault) item { Row("Use default") { onChoose(null) } }
+            item { Row("Just go back") { onChoose(Redirect.JustGoBack) } }
         },
-    )
-}
-
-@Composable
-private fun Choice(text: String, onClick: () -> Unit) {
-    TextButton(onClick) { Text(text) }
+    ) { onChoose(Redirect.OpenApp(it.packageName)) }
 }

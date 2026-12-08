@@ -15,40 +15,46 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import com.jaryjay.defender.core.Site
-import com.jaryjay.defender.core.SiteKind
-import com.jaryjay.defender.core.SiteList
+import com.jaryjay.defender.core.RuleKind
+import com.jaryjay.defender.core.UserRule
+import com.jaryjay.defender.core.UserRules
 import com.jaryjay.defender.core.parseSite
 
-private val SiteKind.title
+private val RuleKind.title
     get() = when (this) {
-        SiteKind.TRUSTED -> "Trusted sites"
-        SiteKind.BLOCKED -> "Blocked sites"
+        RuleKind.TRUSTED_SITE -> "Trusted sites"
+        RuleKind.BLOCKED_SITE -> "Blocked sites"
+        RuleKind.BLOCKED_APP -> "Blocked apps"
     }
 
-fun LazyListScope.siteSection(
-    kind: SiteKind,
-    siteList: SiteList,
+fun LazyListScope.ruleSection(
+    kind: RuleKind,
+    userRules: UserRules,
+    nameOf: (UserRule) -> String,
     onAdd: () -> Unit,
-    onSelect: (Site) -> Unit,
+    onSelect: (UserRule) -> Unit,
 ) {
     val now = System.currentTimeMillis()
     item { Header(kind.title) }
-    items(siteList.visible(kind, now), key = { "$kind ${it.domain}" }) { site ->
-        val endsAt = site.endsAt
+    items(userRules.visible(kind, now), key = { "$kind ${it.value}" }) { rule ->
+        val endsAt = rule.endsAt
         val status = when {
             endsAt != null -> "Blocked until ${formatTime(endsAt)}"
-            !site.isActive(now) -> "Trusted from ${formatTime(site.startsAt)}"
+            !rule.isActive(now) -> "Trusted from ${formatTime(rule.startsAt)}"
             else -> "Active"
         }
-        Row(site.domain, status) { onSelect(site) }
+        Row(nameOf(rule), status) { onSelect(rule) }
     }
     item {
-        val detail = when (kind) {
-            SiteKind.TRUSTED -> "Skips the adult word check. Starts after 24 hours."
-            SiteKind.BLOCKED -> "Starts now. Removing it takes 24 hours."
-        }
-        Row("Add a site", detail, onAdd)
+        Row(
+            title = if (kind == RuleKind.BLOCKED_APP) "Add an app" else "Add a site",
+            detail = if (kind.isStrict) {
+                "Starts now. Removing it takes 24 hours."
+            } else {
+                "Skips the adult word check. Starts after 24 hours."
+            },
+            onClick = onAdd,
+        )
     }
 }
 
@@ -60,7 +66,7 @@ private fun formatTime(time: Long): String = DateUtils.formatDateTime(
 )
 
 @Composable
-fun AddSiteDialog(kind: SiteKind, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+fun AddSiteDialog(kind: RuleKind, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     val domain = parseSite(input)
     AlertDialog(
@@ -84,16 +90,33 @@ fun AddSiteDialog(kind: SiteKind, onDismiss: () -> Unit, onAdd: (String) -> Unit
 }
 
 @Composable
-fun EditSiteDialog(site: Site, onDismiss: () -> Unit, onRemove: () -> Unit, onKeepBlocked: () -> Unit) {
-    val isEnding = site.endsAt != null
+fun ConfirmAppDialog(name: String, onDismiss: () -> Unit, onBlock: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Block $name?") },
+        text = { Text("It starts now, and unblocking takes 24 hours. Don't block apps you may need urgently.") },
+        confirmButton = { TextButton(onBlock) { Text("Block") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun EditRuleDialog(
+    rule: UserRule,
+    name: String,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+    onKeepBlocked: () -> Unit,
+) {
+    val isEnding = rule.endsAt != null
     val explanation = when {
-        isEnding -> "This site is due to be unblocked."
-        site.kind == SiteKind.BLOCKED -> "It will stay blocked for another 24 hours."
+        isEnding -> "This is due to be unblocked."
+        rule.kind.isStrict -> "It will stay blocked for another 24 hours."
         else -> "The adult word check will apply again straight away."
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(site.domain) },
+        title = { Text(name) },
         text = { Text(explanation) },
         confirmButton = {
             if (isEnding) TextButton(onKeepBlocked) { Text("Keep blocked") }

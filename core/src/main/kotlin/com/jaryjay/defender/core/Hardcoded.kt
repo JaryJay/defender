@@ -58,9 +58,10 @@ object Hardcoded {
     val incognito = Target(id = "incognito", name = "Incognito")
     val unsupportedBrowser = Target(id = "browser", name = "Unsupported browser")
 
+    val customApp = Target(id = "app", name = "Your blocked apps")
     val customSite = Target(id = "site", name = "Your blocked sites")
 
-    val allTargets = targets + customSite + adultContent + incognito + unsupportedBrowser
+    val allTargets = targets + customApp + customSite + adultContent + incognito + unsupportedBrowser
 
     val supportedBrowsers = mapOf(
         "com.android.chrome" to BrowserLayout(
@@ -73,7 +74,7 @@ object Hardcoded {
 
     const val SAFE_PAGE = "https://www.google.com"
 
-    val defaultSites = listOf(Site("desiringgod.org", SiteKind.TRUSTED))
+    val defaultRules = listOf(UserRule("desiringgod.org", RuleKind.TRUSTED_SITE))
 
     val searchEngines = setOf("google.com", "bing.com", "duckduckgo.com", "yahoo.com")
 

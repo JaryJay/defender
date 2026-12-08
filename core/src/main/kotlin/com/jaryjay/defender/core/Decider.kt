@@ -5,6 +5,7 @@ data class Conditions(
     val browsers: Set<String> = emptySet(),
     val trustedSites: Set<String> = emptySet(),
     val blockedSites: Set<String> = emptySet(),
+    val blockedApps: Set<String> = emptySet(),
 )
 
 class Decider(
@@ -16,6 +17,7 @@ class Decider(
         val app = screen.packageName
         if (app in conditions.essentialApps) return null
         return targets.find { app in it.packages }
+            ?: Hardcoded.customApp.takeIf { app in conditions.blockedApps }
             ?: Hardcoded.unsupportedBrowser.takeIf {
                 app in conditions.browsers && app !in Hardcoded.supportedBrowsers
             }

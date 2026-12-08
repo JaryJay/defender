@@ -12,10 +12,10 @@ import com.jaryjay.defender.act.Alerts
 import com.jaryjay.defender.act.Blocker
 import com.jaryjay.defender.core.Conditions
 import com.jaryjay.defender.core.Decider
+import com.jaryjay.defender.core.RuleKind
 import com.jaryjay.defender.core.Screen
-import com.jaryjay.defender.core.SiteKind
-import com.jaryjay.defender.core.SiteList
 import com.jaryjay.defender.core.Target
+import com.jaryjay.defender.core.UserRules
 import com.jaryjay.defender.data.InstalledApps
 import com.jaryjay.defender.data.Redirects
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +41,7 @@ class DefenderService : AccessibilityService() {
 
     @Volatile private var essentialApps = emptySet<String>()
     @Volatile private var browsers = emptySet<String>()
-    @Volatile private var siteList = SiteList()
+    @Volatile private var userRules = UserRules()
 
     override fun onServiceConnected() {
         val installedApps = InstalledApps(this)
@@ -52,10 +52,15 @@ class DefenderService : AccessibilityService() {
 
         val redirects = (application as DefenderApp).redirects.redirects
             .stateIn(scope, SharingStarted.Eagerly, Redirects())
-        val blocker = Blocker(this, ::findBlocked) { redirects.value.forTarget(it.id) }
+        val blocker = Blocker(
+            service = this,
+            findBlocked = ::findBlocked,
+            isAppBlocked = { decider.findBlocked(Screen(it), conditions()) != null },
+            redirectFor = { redirects.value.forTarget(it.id) },
+        )
 
         scope.launch {
-            (application as DefenderApp).sites.sites.collect { siteList = it }
+            (application as DefenderApp).rules.rules.collect { userRules = it }
         }
         scope.launch {
             while (true) {
@@ -91,8 +96,9 @@ class DefenderService : AccessibilityService() {
         return Conditions(
             essentialApps = essentialApps,
             browsers = browsers,
-            trustedSites = siteList.active(SiteKind.TRUSTED, now),
-            blockedSites = siteList.active(SiteKind.BLOCKED, now),
+            trustedSites = userRules.active(RuleKind.TRUSTED_SITE, now),
+            blockedSites = userRules.active(RuleKind.BLOCKED_SITE, now),
+            blockedApps = userRules.active(RuleKind.BLOCKED_APP, now),
         )
     }
 
