@@ -8,8 +8,10 @@ import android.media.AudioManager
 import androidx.core.net.toUri
 import com.jaryjay.defender.core.Hardcoded
 import com.jaryjay.defender.core.Target
+import com.jaryjay.defender.core.parseYouTubeVideo
 import com.jaryjay.defender.data.Redirect
 import com.jaryjay.defender.detect.BlockedScreen
+import com.jaryjay.defender.youtube.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -31,7 +33,7 @@ class Blocker(
             leave()
             if (blocked == lastBlocked) replaceStuckTab(blocked.screen.packageName)
             lastBlocked = blocked
-            if (!isInCall()) redirect(blocked.target)
+            if (!isInCall()) redirect(blocked)
             delay(SETTLE_TIME)
         } finally {
             cover.hide()
@@ -61,8 +63,11 @@ class Blocker(
         delay(SETTLE_TIME)
     }
 
-    private suspend fun redirect(target: Target) {
-        val redirect = redirectFor(target) as? Redirect.OpenApp ?: return
+    private suspend fun redirect(blocked: BlockedScreen) {
+        val video = blocked.screen.page?.addresses?.firstNotNullOfOrNull(::parseYouTubeVideo)
+        if (video != null && open(PlayerActivity.intent(service, video))) return
+
+        val redirect = redirectFor(blocked.target) as? Redirect.OpenApp ?: return
         val launch = service.packageManager.getLaunchIntentForPackage(redirect.packageName)
         if (launch == null || !open(launch)) goHome()
     }

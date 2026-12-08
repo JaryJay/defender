@@ -37,6 +37,8 @@ import com.jaryjay.defender.data.Redirects
 import com.jaryjay.defender.data.SiteStore
 import com.jaryjay.defender.detect.isServiceOn
 import com.jaryjay.defender.detect.privateDnsHost
+import com.jaryjay.defender.youtube.openLinkSettings
+import com.jaryjay.defender.youtube.opensYouTubeLinks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,10 +62,12 @@ fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     var isServiceOn by remember { mutableStateOf(false) }
     var dnsHost by remember { mutableStateOf<String?>(null) }
+    var opensYouTubeLinks by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         isServiceOn = context.isServiceOn()
         dnsHost = context.privateDnsHost()
+        opensYouTubeLinks = context.opensYouTubeLinks()
         onPauseOrDispose {}
     }
 
@@ -85,6 +89,10 @@ fun HomeScreen(store: RedirectStore, siteStore: SiteStore) {
                 Row("Private DNS", dnsHost ?: "Off. Tap, then search settings for Private DNS.") {
                     context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
                 }
+            }
+            item {
+                val status = if (opensYouTubeLinks) "Open in Defender" else "Tap, then add all the web addresses."
+                Row("YouTube links", status) { context.openLinkSettings() }
             }
             SiteKind.entries.forEach { kind ->
                 siteSection(
