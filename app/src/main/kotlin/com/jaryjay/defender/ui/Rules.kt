@@ -43,7 +43,9 @@ fun LazyListScope.ruleSection(
             !rule.isActive(now) -> "Trusted from ${formatTime(rule.startsAt)}"
             else -> "Active"
         }
-        Row(nameOf(rule), status) { onSelect(rule) }
+        val name = nameOf(rule)
+        val packages = if (kind == RuleKind.BLOCKED_APP) setOf(rule.value) else emptySet()
+        Row(name, status, icon = { Icon(name, packages) }) { onSelect(rule) }
     }
     item {
         Row(
@@ -53,6 +55,7 @@ fun LazyListScope.ruleSection(
             } else {
                 "Skips the adult word check. Starts after 24 hours."
             },
+            icon = { Icon("+") },
             onClick = onAdd,
         )
     }

@@ -98,7 +98,8 @@ fun HomeScreen(redirectStore: RedirectStore, ruleStore: RuleStore) {
             }
             item { Header("After a block") }
             item {
-                Row("Default", describe(redirects.default)) {
+                val packages = setOfNotNull((redirects.default as? Redirect.OpenApp)?.packageName)
+                Row("Default", describe(redirects.default), icon = { Icon("Default", packages) }) {
                     editing = Editing.DefaultRedirect
                 }
             }
@@ -107,6 +108,7 @@ fun HomeScreen(redirectStore: RedirectStore, ruleStore: RuleStore) {
                 Row(
                     title = target.name,
                     detail = redirect?.let(::describe) ?: "Use default",
+                    icon = { Icon(target.name, target.packages) },
                 ) { editing = Editing.TargetRedirect(target) }
             }
         }
