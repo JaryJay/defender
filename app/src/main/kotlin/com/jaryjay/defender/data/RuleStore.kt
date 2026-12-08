@@ -20,14 +20,14 @@ private val storedNames = mapOf(
     RuleKind.BLOCKED_APP to "BLOCKED_APP",
 )
 
-class RuleStore(context: Context) {
+class RuleStore(context: Context, private val clock: TrustedClock) {
     private val dataStore = context.dataStore
 
     val rules: Flow<UserRules> = dataStore.data.map { it.userRules() }
 
-    suspend fun add(value: String, kind: RuleKind) = update { it.add(value, kind, System.currentTimeMillis()) }
+    suspend fun add(value: String, kind: RuleKind) = update { it.add(value, kind, clock.now()) }
 
-    suspend fun remove(rule: UserRule) = update { it.remove(rule, System.currentTimeMillis()) }
+    suspend fun remove(rule: UserRule) = update { it.remove(rule, clock.now()) }
 
     private suspend fun update(change: (UserRules) -> UserRules) {
         dataStore.edit { preferences ->

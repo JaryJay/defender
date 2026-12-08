@@ -51,4 +51,4 @@ data class UserRules(val rules: List<UserRule> = Hardcoded.defaultRules) {
 fun parseSite(input: String): String? = hostOf(input)
     ?.removePrefix("www.")
     ?.takeIf { '.' in it }
-    ?.takeIf { domain -> Hardcoded.searchEngines.none(domain::isWithin) }
+    ?.takeUnless(::isSearchEngine)

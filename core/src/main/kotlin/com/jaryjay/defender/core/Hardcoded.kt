@@ -1,5 +1,9 @@
 package com.jaryjay.defender.core
 
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
 data class BrowserLayout(val addressIds: List<String>, val incognitoIds: List<String>)
 
 object Hardcoded {
@@ -61,7 +65,31 @@ object Hardcoded {
     val customApp = Target(id = "app", name = "Your blocked apps")
     val customSite = Target(id = "site", name = "Your blocked sites")
 
-    val allTargets = targets + customApp + customSite + adultContent + incognito + unsupportedBrowser
+    val games = Target(id = "games", name = "Games")
+    val news = Target(id = "news", name = "News")
+    val unfamiliar = Target(id = "unfamiliar", name = "New apps and sites")
+
+    val allTargets = targets + games + news + unfamiliar + customApp + customSite +
+        adultContent + incognito + unsupportedBrowser
+
+    val UNFAMILIAR_LIMIT = 5.minutes
+    val youTubeMeter = DailyMeter("youtube", "YouTube", targets.first { it.id == "youtube" }, 30.minutes)
+    val newsMeter = DailyMeter("news", "News", news, 15.minutes)
+
+    val GAME_TIME = 1.hours
+    val GAME_PERIOD = 14.days
+    val GAME_TIME_CAP = 4.hours
+
+    const val OVERRIDES_PER_WEEK = 2
+    val OVERRIDE_WAIT = 2.minutes
+    val OVERRIDE_LENGTH = 10.minutes
+
+    val newsSites = setOf(
+        "news.google.com", "news.yahoo.com", "msn.com", "cnn.com", "bbc.com", "bbc.co.uk", "nytimes.com",
+        "washingtonpost.com", "theguardian.com", "reuters.com", "apnews.com", "foxnews.com", "cbc.ca",
+        "ctvnews.ca", "globalnews.ca", "cp24.com", "citynews.ca", "thestar.com", "theglobeandmail.com",
+        "nationalpost.com",
+    )
 
     val supportedBrowsers = mapOf(
         "com.android.chrome" to BrowserLayout(
@@ -76,7 +104,7 @@ object Hardcoded {
 
     val defaultRules = listOf(UserRule("desiringgod.org", RuleKind.TRUSTED_SITE))
 
-    val searchEngines = setOf("google.com", "bing.com", "duckduckgo.com", "yahoo.com")
+    val searchEngines = setOf("google", "bing", "duckduckgo", "yahoo")
 
     val adultFragments = setOf(
         "porn", "hentai", "xvideos", "xnxx", "xhamster", "onlyfans", "chaturbate", "redgifs", "rule34",

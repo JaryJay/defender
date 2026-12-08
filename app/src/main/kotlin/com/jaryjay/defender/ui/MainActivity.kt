@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val app = application as DefenderApp
-                HomeScreen(app.redirects, app.rules)
+                HomeScreen(app.redirects, app.rules, app.limits, app.clock)
             }
         }
     }

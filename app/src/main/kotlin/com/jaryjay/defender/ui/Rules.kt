@@ -30,11 +30,11 @@ private val RuleKind.title
 fun LazyListScope.ruleSection(
     kind: RuleKind,
     userRules: UserRules,
+    now: Long,
     nameOf: (UserRule) -> String,
     onAdd: () -> Unit,
     onSelect: (UserRule) -> Unit,
 ) {
-    val now = System.currentTimeMillis()
     item { Header(kind.title) }
     items(userRules.visible(kind, now), key = { "$kind ${it.value}" }) { rule ->
         val endsAt = rule.endsAt
@@ -62,7 +62,7 @@ fun LazyListScope.ruleSection(
 }
 
 @Composable
-private fun formatTime(time: Long): String = DateUtils.formatDateTime(
+fun formatTime(time: Long): String = DateUtils.formatDateTime(
     LocalContext.current,
     time,
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,

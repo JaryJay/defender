@@ -6,6 +6,7 @@ data class Conditions(
     val trustedSites: Set<String> = emptySet(),
     val blockedSites: Set<String> = emptySet(),
     val blockedApps: Set<String> = emptySet(),
+    val appGroups: Map<String, AppGroup> = emptyMap(),
 )
 
 class Decider(
@@ -22,6 +23,31 @@ class Decider(
                 app in conditions.browsers && app !in Hardcoded.supportedBrowsers
             }
             ?: screen.page?.let { findBlocked(it, conditions) }
+    }
+
+    /** Returns what this screen's time counts towards, or null if it is unlimited. */
+    fun findMeter(screen: Screen, conditions: Conditions): Meter? {
+        val app = screen.packageName
+        return when {
+            screen.isYouTubePlayer -> Hardcoded.youTubeMeter
+            app in conditions.essentialApps -> null
+            else -> when (conditions.appGroups[app]) {
+                AppGroup.GAME -> GameMeter
+                AppGroup.NEWS -> Hardcoded.newsMeter
+                AppGroup.NEW -> newAppMeter(app)
+                AppGroup.ALLOWED, null -> screen.page?.let { findMeter(it, conditions) }
+            }
+        }
+    }
+
+    private fun findMeter(page: WebPage, conditions: Conditions): Meter? {
+        val host = page.addresses.firstNotNullOfOrNull(::hostOf) ?: return null
+        return when {
+            conditions.trustedSites.any(host::isWithin) -> null
+            Hardcoded.newsSites.any(host::isWithin) -> Hardcoded.newsMeter
+            isSearchEngine(host) -> null
+            else -> siteMeter(siteOf(host))
+        }
     }
 
     private fun findBlocked(page: WebPage, conditions: Conditions): Target? {

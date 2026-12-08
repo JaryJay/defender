@@ -36,7 +36,7 @@ class UserRulesTest {
     @Test
     fun `parses sites and refuses search engines`() {
         assertEquals("example.com", parseSite(" https://www.Example.com/page "))
-        listOf("", "example", "www.com", "google.com", "images.google.com", "www.bing.com")
+        listOf("", "example", "www.com", "google.com", "images.google.com", "google.ca", "www.google.co.uk", "www.bing.com")
             .forEach { assertNull(parseSite(it), it) }
     }
 }

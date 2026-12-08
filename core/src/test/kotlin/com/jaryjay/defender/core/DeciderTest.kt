@@ -65,6 +65,31 @@ class DeciderTest {
         assertEquals("youtube", blocked(chrome, WebPage(listOf("youtube.com"))))
     }
 
+    private fun meter(app: String, host: String? = null, isPlayer: Boolean = false) = Decider().findMeter(
+        Screen(app, host?.let { WebPage(listOf(it)) }, isPlayer),
+        Conditions(
+            essentialApps = setOf("com.defender"),
+            trustedSites = setOf("desiringgod.org"),
+            appGroups = mapOf("game" to AppGroup.GAME, "paper" to AppGroup.NEWS, "new" to AppGroup.NEW),
+        ),
+    )?.key
+
+    @Test
+    fun `counts time towards the right limit`() {
+        assertEquals("games", meter("game"))
+        assertEquals("news", meter("paper"))
+        assertEquals("app:new", meter("new"))
+        assertEquals("youtube", meter("com.defender", isPlayer = true))
+        assertEquals("news", meter(chrome, "www.cbc.ca/news"))
+        assertEquals("news", meter(chrome, "news.google.com"))
+        assertEquals("site:wikipedia.org", meter(messenger, "en.m.wikipedia.org/wiki/Cat"))
+        assertEquals("site:example.co.uk", meter(chrome, "shop.example.co.uk"))
+        listOf("docs.google.com", "google.ca/search?q=a", "www.desiringgod.org", "localhost")
+            .forEach { assertNull(meter(chrome, it), it) }
+        assertNull(meter(messenger))
+        assertNull(meter("com.defender"))
+    }
+
     @Test
     fun `blocks incognito and unsupported browsers`() {
         assertEquals("incognito", blocked(chrome, WebPage(isIncognito = true)))

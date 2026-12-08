@@ -61,11 +61,13 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        isOpen = false
         if (::webView.isInitialized) webView.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        isOpen = true
         if (::webView.isInitialized) webView.onResume()
     }
 
@@ -128,6 +130,9 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        @Volatile var isOpen = false
+            private set
+
         fun intent(context: Context, video: YouTubeVideo) = Intent(
             Intent.ACTION_VIEW,
             "https://youtu.be/${video.id}?t=${video.startSeconds}".toUri(),

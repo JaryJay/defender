@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.content.Intent
-import android.media.AudioManager
 import androidx.core.net.toUri
 import com.jaryjay.defender.core.Hardcoded
 import com.jaryjay.defender.core.Target
@@ -29,12 +28,12 @@ class Blocker(
     private var lastBlocked: BlockedScreen? = null
 
     suspend fun block(blocked: BlockedScreen) = withContext(Dispatchers.Main) {
-        cover.show("Blocked: ${nameOf(blocked)}")
+        cover.show(if (blocked.isOutOfTime) "Time's up: ${blocked.target.name}" else "Blocked: ${nameOf(blocked)}")
         try {
             leave()
             if (blocked == lastBlocked) replaceStuckTab(blocked.screen.packageName)
             lastBlocked = blocked
-            if (!isInCall()) redirect(blocked)
+            if (!service.isInCall()) redirect(blocked)
             delay(SETTLE_TIME)
         } finally {
             cover.hide()
@@ -84,7 +83,4 @@ class Blocker(
 
     private fun open(intent: Intent) =
         runCatching { service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-
-    private fun isInCall() = service.getSystemService(AudioManager::class.java).mode in
-        setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
 }

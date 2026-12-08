@@ -2,17 +2,27 @@ package com.jaryjay.defender.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
 import androidx.core.net.toUri
+import com.jaryjay.defender.core.AppGroup
 import com.jaryjay.defender.core.Conditions
 import com.jaryjay.defender.core.Decider
 import com.jaryjay.defender.core.Hardcoded
 import com.jaryjay.defender.core.Screen
 
-data class InstalledApp(val packageName: String, val name: String)
+data class InstalledApp(
+    val packageName: String,
+    val name: String,
+    val suggestedGroup: AppGroup,
+    val isPreinstalled: Boolean,
+) {
+    val groupWhenNew
+        get() = if (suggestedGroup == AppGroup.ALLOWED && !isPreinstalled) AppGroup.NEW else suggestedGroup
+}
 
 class InstalledApps(private val context: Context) {
     private val packageManager = context.packageManager
@@ -52,7 +62,18 @@ class InstalledApps(private val context: Context) {
             .distinctBy { it.packageName }
             .filter { it.packageName !in essential }
             .filter { decider.findBlocked(Screen(it.packageName), conditions) == null }
-            .map { InstalledApp(it.packageName, it.loadLabel(packageManager).toString()) }
+            .map {
+                InstalledApp(
+                    packageName = it.packageName,
+                    name = it.loadLabel(packageManager).toString(),
+                    suggestedGroup = when (it.category) {
+                        ApplicationInfo.CATEGORY_GAME -> AppGroup.GAME
+                        ApplicationInfo.CATEGORY_NEWS -> AppGroup.NEWS
+                        else -> AppGroup.ALLOWED
+                    },
+                    isPreinstalled = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                )
+            }
             .sortedBy { it.name.lowercase() }
     }
 }

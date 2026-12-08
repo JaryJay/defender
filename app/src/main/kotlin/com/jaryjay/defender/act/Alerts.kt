@@ -12,11 +12,12 @@ import com.jaryjay.defender.ui.MainActivity
 private const val CHANNEL = "problems"
 private const val SERVICE_ID = 1
 private const val DNS_ID = 2
+private const val LIMIT_ID = 3
 
 class Alerts(private val context: Context) {
     private val notifications = context.getSystemService(NotificationManager::class.java).apply {
         createNotificationChannel(
-            NotificationChannel(CHANNEL, "Protection problems", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, "Alerts and time warnings", NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -26,8 +27,15 @@ class Alerts(private val context: Context) {
     fun setDnsProblem(hasProblem: Boolean) =
         update(DNS_ID, hasProblem, "Private DNS is off", "Adult sites are no longer filtered.")
 
+    fun warnTimeLeft(name: String, minutes: Long) = notify(
+        LIMIT_ID, "$name: $minutes min left", "Time to wrap up.", isOngoing = false,
+    )
+
     private fun update(id: Int, hasProblem: Boolean, title: String, text: String) {
-        if (!hasProblem) return notifications.cancel(id)
+        if (hasProblem) notify(id, title, text, isOngoing = true) else notifications.cancel(id)
+    }
+
+    private fun notify(id: Int, title: String, text: String, isOngoing: Boolean) {
         val openDefender = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -38,8 +46,8 @@ class Alerts(private val context: Context) {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(openDefender)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
+                .setOngoing(isOngoing)
+                .setOnlyAlertOnce(isOngoing)
                 .build(),
         )
     }
