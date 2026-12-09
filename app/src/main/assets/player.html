@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  iframe, button { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  button { display: none; background: #000; color: #fff; font: 24px sans-serif; }
+  .paused button { display: block; }
+</style>
+<iframe
+  src="https://www.youtube-nocookie.com/embed/VIDEO_ID?start=START&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&origin=ORIGIN"
+  allow="autoplay; encrypted-media; fullscreen"
+  referrerpolicy="strict-origin-when-cross-origin"
+  allowfullscreen></iframe>
+<button>▶ Resume</button>
+<script>
+  const ENDED = 0, PAUSED = 2;
+  const frame = document.querySelector('iframe');
+  const send = message => frame.contentWindow.postMessage(JSON.stringify(message), '*');
+  let pauseTimer;
+
+  frame.onload = () => send({ event: 'listening', id: 1 });
+  document.querySelector('button').onclick = () => {
+    document.body.classList.remove('paused');
+    send({ event: 'command', func: 'playVideo', args: [] });
+  };
+
+  addEventListener('message', ({ source, data }) => {
+    if (source !== frame.contentWindow || typeof data !== 'string') return;
+    const info = JSON.parse(data).info;
+    const video = info?.videoData?.video_id;
+    if (info?.playerState === ENDED || (video && video !== 'VIDEO_ID')) return Defender.close();
+    if (info?.playerState === undefined) return;
+
+    // Seeking also pauses for a moment.
+    clearTimeout(pauseTimer);
+    if (info.playerState === PAUSED) pauseTimer = setTimeout(() => document.body.classList.add('paused'), 700);
+    else document.body.classList.remove('paused');
+  });
+</script>

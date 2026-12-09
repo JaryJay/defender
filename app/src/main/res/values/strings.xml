@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Defender</string>
+    <string name="service_description">Checks which app or site is open and leaves it if it is blocked. Screen content is never saved or sent anywhere.</string>
+</resources>
